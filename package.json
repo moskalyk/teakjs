@@ -4,8 +4,8 @@
   "description": "a frontend frmwrk with js class tmpltes, OTAs, & state mgmt",
   "main": "compiler.js",
   "scripts": {
-    "build":"node compiler.js",
-    "watcher": "node liveReload/index.js",
+    "build":"node compiler_old.js",
+    "watch": "node liveReload/index.js",
     "start":"npx serve .",
     "test": "node tests/*.test.js"
   },

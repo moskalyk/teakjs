@@ -58,6 +58,7 @@ const {open, writeFile} = require('node:fs/promises');
 		matchesHandlers.push(match[2]);
 	}
 	
+	// TODO: Last todoish
 	matchesFuncsHandlers.map((matchesFunc, i) => {
 		const reg = /onchange="(.+)"/
 		const reg1 = /onchange=".+\((.+)\)"/
@@ -69,9 +70,6 @@ const {open, writeFile} = require('node:fs/promises');
 	
 	nl = nlContents.replace('module.exports = Newsletter', '').replace('<>','\\`').replace('</>','\\`')
 
-	// TODO: confirm that it is required in destination file
-	// TODO: prevent cyclical imports
-	
 	const dynamicsDecorators = /.*@dynamics\('(.+)'\).*/
 	
 	const dynamicsVar = nl.toString().match(dynamicsDecorators)
@@ -83,7 +81,7 @@ const {open, writeFile} = require('node:fs/promises');
 		});
 		
 		nl.addEventListener('dynamics', async (e) => {
-			const secondContents = await nl.view(false)
+			const secondContents = await nl.view(false, nl.registration)
 
 			const main = contents.replaceAll('<Newsletter/>', secondContents)
 			element.setHTMLUnsafe(main)
@@ -105,40 +103,67 @@ const {open, writeFile} = require('node:fs/promises');
 	const vf = new VFAASNet({protocol: 'ws', host: '127.0.0.1', port: 8080})
 
 	db = {
-		get: async (key, onload) => {
-			const update = (datum) => {
+		get: async (key, onload, registration) => {
+
+			const promise = (onload) => {
+				return new Promise((res, rej) => {
+					let update = (datum) => {
+					
 					nl.dispatchEvent(new Event('dynamics'))
 
-					res(datum.msg.value)
-			}
-			vf.aPath(update)
-			
+							res(datum.msg.value)				
+						onload && vf.webSocket.send('update', JSON.stringify({status: 170, msg: {key: key, value: value}}))
 
-			
-			vf.aBoot(({boot}) => {
-			   vf.webSocket.send('client', JSON.stringify({status: 204, msg: 'msg send'}))
-			})
-
-			const promise = (update) => {
-				return new Promise((res, rej) => {
-					const update = (datum) => {
-							res(datum.msg.value)
 					}			
 					vf.aPath(update)
 				})
 			}
-		
-			if(onload) {
-				return 0
-			}else {
+			
+			if(onload && registration) {
+				const pr = () => {
+					return new Promise((res) => {
+						const loadDatabase = (datum) => {
+							nl.registration = true
+							setTimeout(() => {
+								nl.dispatchEvent(new Event('dynamics'))
+							}, 10)
+							res(datum.msg.v[key])
+						}
+						
+						const onloadUpdate = (datum) => { 
+				 			nl.registration = false
+							nl.dispatchEvent(new Event('dynamics'))
+						}
+						
+						vf.aPath(onloadUpdate)
+						vf.aPath(loadDatabase)
+						
+						setTimeout(() => {
+							vf.webSocket.send('loadDatabase', JSON.stringify({ status: 139, msg: {key : key} }))
+						}, 10)
+					})
+				}
 
-				return await promise(update)
+				return await pr()
 			}
+			else if(!onload && registration) {
+				return await promise(false)
+			}
+			// else if(!onload && !registration) {
+			// 	alert('returning-promise++')
+			// 	return await promise(onload)
+			// } 
+			
 		},
 		put: async (key, value) => {
 			vf.webSocket.send('update', JSON.stringify({status: 170, msg: {key: key, value: value}}))
 		}
 	};
+	
+	
+	vf.aBoot(({boot}) => {
+	   vf.webSocket.send('client', JSON.stringify({status: 204, msg: 'msg send'}))
+	});
 	`
 	
 	writtenFile = writtenFile.replace('^&', vfaasCode.toString())

@@ -22,6 +22,18 @@ wss.on("connection", (ws, request) => {
             obj[d.msg.key] = d.msg.value
             await tss.apnd(obj)
             sockets.map((s) => {console.log('sending'); s.send(JSON.stringify({channel: d.channel, status: d.status, msg: d.msg}))})
+            
+        }
+        
+        if(d.channel == 'loadDatabase') {
+            console.log('load database')
+
+            if(d.status == 139) {
+                console.log('key ' , d.msg.key)
+                const res = await tss.apnd(d.msg.key)
+                console.log(res)
+                sockets.map((s) => {console.log('sending'); s.send(JSON.stringify({channel: d.channel, status: d.status, msg: res}))})
+            }
         }
     })
 })
