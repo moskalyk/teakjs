@@ -10,15 +10,15 @@ class IndexPage extends EventTarget {
 		alert('db call TODO')
 	}
 	
-	async clck() {
-
+	async clckLstnr() {
+        console.log('listening')
 	}
 	
 	async view() {
 		return <>
 			<div>
                 <p>fe hell gone (^if -you *want)</p>
-                <Newsletter/>
+                <Newsletter key={1}/>
                 <br/>
                 <p id='role'>MC</p>
                 <button onclick="this.clckVal">clck w/ val</button>

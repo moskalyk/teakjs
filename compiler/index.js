@@ -47,16 +47,11 @@ const setupDynamicsDecorators = (componentFile) => {
 
     while ((match = re.exec(componentFile)) !== null) {
 	    matches.push(match[1]);
-	    // console.log(match)
     }
     
-    // console.log(matches)
     
     matches.forEach((dynamicMatch, i) => {
         componentFile = componentFile.replace('@dynamics("'+ dynamicMatch +'")', '')
-        // console.log(componentFile)
-        
-        /// TODO: add onload and registration
 	    componentFile = componentFile.replaceAll('{await db.get(\''+ dynamicMatch +'\')}', "\\$\\{await db.get('"+ dynamicMatch +"', onload, registration)\\}")
 	    componentFile = componentFile.replaceAll('await db.get(\''+ dynamicMatch +'\')', "await db.get('"+ dynamicMatch +"', false, false)")
 	
@@ -67,7 +62,6 @@ const setupDynamicsDecorators = (componentFile) => {
     componentFile = componentFile.replaceAll('async view ()', 'async view (onload, registration)')
     componentFile = componentFile.replaceAll('^.view()', 'async view (onload, registration)')
     componentFile = componentFile.replaceAll('^.view ()', 'async view (onload, registration)')
-    // console.log(componentFile)
     
 	return componentFile
 }
@@ -105,7 +99,8 @@ const setupDynamicsDecorators = (componentFile) => {
     var varsString = ''
     
     for(let k in composedComponents){
-        let requiredLoading = await getFileContents('./src/tmplts/' + composedComponents[k].rawPackage.replace('./', ''))
+        let requiredLoading = await getFileContents('./src/tmplts/' + composedComponents[k].rawPackage.replace('./', '')+'.jsx')
+        console.log(requiredLoading)
         requiredLoading = "#" + " " + requiredLoading
         const dynamicsLoading = await setupClickHandlers(requiredLoading)
         const reactiveLoadedFile = await setupDynamicsDecorators(dynamicsLoading)
@@ -122,7 +117,6 @@ const setupDynamicsDecorators = (componentFile) => {
 
           }
         }
-
 
         const membersRegex = /((?<key>\S+)={(.+?)})/g
         let keys = []
@@ -172,7 +166,6 @@ const setupDynamicsDecorators = (componentFile) => {
             })
         })
 
-        // await setupClickHandlers()
     }
     
     let index = 0;
@@ -191,6 +184,7 @@ const setupDynamicsDecorators = (componentFile) => {
     const s2 = str.slice(idx);
 
     writtenFile = `${s1}\n\t\t${str1}${s2}`;
+    
     let j=0
     
     const dispatchesForDynamics = []
@@ -203,22 +197,20 @@ const setupDynamicsDecorators = (componentFile) => {
             // indexed components
             const string = writtenFile 
             const stringToAdd = `main = main.replaceAll("${k}", await ${c.toLowerCase()+j}.view(true, true))`;
-            // WHOKNOWS: const stringToAdd = `main = main.replaceAll("${k}", await ${c.toLowerCase()+j}.view((await ${c.toLowerCase()+j}.publicMembers())[0]))`;
 
             const index = writtenFile.indexOf('let main = contents;') + 'let main = contents;'.length;
             const s_1 = string.slice(0, index);
             const s_2 = string.slice(index);
             writtenFile = `${s_1}\n\t\t${stringToAdd}${s_2}`;
             
-            
             // vfaas code creation
             clickHandlers.push(`
-                ${c.toLowerCase()+j}.addEventListener('dynamics', async (e) => {
-			    const secondContents = await ${c.toLowerCase()+j}.view(false, nl.registration)
+        ${c.toLowerCase()+j}.addEventListener('dynamics', async (e) => {
+		    const secondContents = await ${c.toLowerCase()+j}.view(false, nl.registration)
 
-			    const main = document.getElementById('anchor').replaceAll('${k}', secondContents)
-			    element.setHTMLUnsafe(main)
-		    });
+		    const main = document.getElementById('anchor').replaceAll('${k}', secondContents)
+		    element.setHTMLUnsafe(main)
+	    });
             `)
             globalsComponents.push("let " + c.toLowerCase()+j+";")
             dispatchesForDynamics.push(c.toLowerCase()+j+`.dispatchEvent(new Event('dynamics'));`)
@@ -301,9 +293,6 @@ const setupDynamicsDecorators = (componentFile) => {
 	writtenFile = writtenFile.replace('// %!', globalsComponents.reduce(stringifyArray,''))
 	writtenFile = writtenFile.replace('^&', vfaasCode.toString())
 
-	// click handlers
-    // read dynamics, for all files
-    
     // TODO: add onchange handlers
     // let rey = /(.+)\(.+\)\s{([^}]*)\}/g
 	// let matchesFuncsHandlers = [];
