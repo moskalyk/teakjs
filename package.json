@@ -1,12 +1,14 @@
 {
   "name": "teakjs",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "a frontend frmwrk with js class tmpltes, OTAs, & state mgmt",
   "main": "compiler.js",
   "scripts": {
-    "build":"node compiler_old.js",
+    "cli:build":"node compiler/cli_build.js",
+    "build":"node compiler/index.js",
     "watch": "node liveReload/index.js",
     "start":"npx serve .",
+    "start:signalling": "node vendor/vfaas.net/signal-server/index.js",
     "test": "node tests/*.test.js"
   },
   "repository": {
@@ -19,6 +21,7 @@
     "html",
     "js",
     "OTAs",
+    "composition",
     "state",
     "management"
   ],

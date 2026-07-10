@@ -71,7 +71,7 @@ const compileFiles = async () => {
 (async () => {
     compileFiles()
     var fsTimeout
-    watch("templates/", async (event, filename) => {
+    watch("src/tmplts", async (event, filename) => {
         if (event === 'change' && filename) {
             if (!fsTimeout) {
                 console.log(filename + ' has been changed');
