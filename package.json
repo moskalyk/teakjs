@@ -2,7 +2,7 @@
   "name": "teakjs",
   "version": "0.0.5",
   "description": "a frontend frmwrk with js class tmpltes, OTAs, & state mgmt",
-  "main": "compiler.js",
+  "main": "compiler/index.js",
   "scripts": {
     "cli:build":"node compiler/cli_build.js",
     "build":"node compiler/index.js",
