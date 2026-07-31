@@ -13,6 +13,7 @@ const getFileContents = async (filePath) => {
 }
 
 const setupClickHandlers = (componentFile) => {
+console.log(componentFile)
         let re = /.+async(.+)\(.*\)\s{([^}]*)\}/g
 	    let matchesFuncs = [];
 	    let matches = [];
@@ -22,19 +23,18 @@ const setupClickHandlers = (componentFile) => {
 		    matchesFuncs.push(match[1]);
 		    matches.push(match[2]);
 	    }
-        
+	    
 	    matchesFuncs.map((matchesFunction, i) => {
 	        if(matchesFunction.trim() != 'publicMembers' && matchesFunction.trim() != 'view'){
 		        let stringArray = componentFile.indexOf('onclick="this.')
 		        let stringArrayEnd = componentFile.indexOf(matchesFunction.trim() + '">')
 		        let functionString;
                 if(matchesFunction.trim() != 'view'){
-                console.log(matchesFunction.trim())
         		     functionString = `(async (self) => {${matches[i]}})(\\'\\$\\{this.publicMembers().filter((el,i) => !RegExp.prototype.test.bind(\/\(\<\(\[\^\>\]\+\)\>\)\/i)(el) )\\}\\')"`
                 } else {
 		         functionString = `(async (self) => {console.log(self)${matches[i]}})()"`
                 }
-		        componentFile = componentFile.replace(componentFile.slice(stringArray+9, stringArrayEnd+matchesFunction.length), functionString)
+		        componentFile = componentFile.replace(componentFile.slice(stringArray+9, stringArrayEnd+matchesFunction.length-2), functionString)
 	        }
 	    })
 	return componentFile
@@ -90,34 +90,61 @@ const setupDynamicsDecorators = (componentFile) => {
     }
     
     
-    // build compilation tree
     let writtenFile = anchorContents.replace('#', indexContents.toString()).replace('module.exports = Index', '').replace('<>','\\`').replace('</>','\\`')
     
     writtenFile = await setupDynamicsDecorators(writtenFile)
-    // TODO: writtenFile = await setupClickHandlers(writtenFile)
 
     var varsString = ''
-    
+    let tempWrittenFile = writtenFile
+
     for(let k in composedComponents){
-        let requiredLoading = await getFileContents('./src/tmplts/' + composedComponents[k].rawPackage.replace('./', '')+'.jsx')
-        console.log(requiredLoading)
+        let requiredLoading = await getFileContents('./src/tmplts/' + composedComponents[k].rawPackage.replace('./', ''))
+
         requiredLoading = "#" + " " + requiredLoading
         const dynamicsLoading = await setupClickHandlers(requiredLoading)
-        const reactiveLoadedFile = await setupDynamicsDecorators(dynamicsLoading)
         
+        const reactiveLoadedFile = await setupDynamicsDecorators(dynamicsLoading)
         writtenFile = writtenFile.replace('#', reactiveLoadedFile.toString()).replace('module.exports = ' + k, '').replace('<>','\\`').replace('</>','\\`')
         writtenFile = writtenFile.replace(`const ${k} = require('${composedComponents[k].rawPackage}')`,'' )
         
-        const re = /\<(?<component>[A-Z]+.+)\b(\s.+={.+})\/\>?/gm
+        let composed = []
+        const re = /\<(?<component>[A-Z]+\S+)\b(\s\S+={.+})\/\>(\Z|(?=<)*)/g
+           
+        let repeats = []
+        let x = 0
+        do{
+            const matches1 = tempWrittenFile.matchAll(re);
+
+            composed = [...matches1]
+
+            if(composed.length==0) break
+            for (const match of composed) {
+                repeats = match[0]
+
+
+                if(!composedComponents[match.groups.component].c.includes(match[0])) {
+                    const matches1 = match[0].matchAll(re);
+                    const metchs = [...matches1]
+                    console.log(metchs)
+                    if(metchs.length > 0 ) {
+                        
+                        tempWrittenFile = tempWrittenFile.replace(metchs[0][0],'')
+                        // console.log(metchs[0][0])
+                        // console.log(tempWrittenFile)
+                        composedComponents[match.groups.component].c.push(metchs[0][0])
+                        // console.log(composedComponents)
+                    }else {
+                        tempWrittenFile = tempWrittenFile.replace(match[0],'')
+                        composedComponents[match.groups.component].c.push(match[0])
+                        // process.exit()
+                        break;
+                    }
+                }
+            }
         
-        const matches1 = writtenFile.matchAll(re);
-        for (const match of matches1) {
-          if(!composedComponents[match.groups.component].c.includes(match[0])){
-              composedComponents[match.groups.component].c.push(match[0])
+        }while((composed.length > 0))
 
-          }
-        }
-
+        
         const membersRegex = /((?<key>\S+)={(.+?)})/g
         let keys = []
         Object.keys(composedComponents).map((k) => {
@@ -132,7 +159,7 @@ const setupDynamicsDecorators = (componentFile) => {
         let i =0
         
         let count = 0
-        
+
         keys.map((key) => {
 
             Object.keys(composedComponents).map((k) => {
@@ -169,13 +196,53 @@ const setupDynamicsDecorators = (componentFile) => {
     }
     
     let index = 0;
-    Object.entries(composedComponents).map(([k,v]) => {
-        Object.entries(v.components).map(([keys, members]) => {
-                const args = members.map((args) => args[1])
-                varsString += `let ${k.toLowerCase()}${index++} = await (new ${k}(${args.toString()}));\n`
+
+    const regexIteration = /(.+)\.reduce.+\{\W*(.+)(.+)\/\>\W*\}\, \'\'\)/gm
+    const compRegex = /\<(\w+)\s/
+    const members = /(((?<key>\S+)={(.+?)})?)/g
+
+    const iteration = [...writtenFile.matchAll(regexIteration)]
+
+    iteration.forEach((it, i) => {
+        const assignment = it[2]
+        const compReg = (it[2]+'}').match(compRegex)
+        let membersReg = (it[2]+'}').match(members)
+        let params = ''
+        membersReg = membersReg.filter(mr => mr!=''&&!mr.includes('key='))
+
+        membersReg.forEach(mr => {
+            const compRegex = /\<(\w+)\s/
+
+            const paramsParsed = mr.split('=')[1].match(/\{(.+)\}/)
+            params += paramsParsed[1]+','
         })
+
+        const assigner = `(await (new ${compReg[1]}(${params.slice(0, params.length-1)})).view(true,true));\n`
+        writtenFile = writtenFile.replace(
+            it[2]+"}/>",
+            "return await Promise.resolve(accumulatorV) + " + assigner
+        )        
     })
 
+    Object.entries(composedComponents).map(([k,v]) => {
+        let neg = false
+        Object.entries(v.components).map(([keys, members]) => {
+            const args = members.map((args) => args[1])
+            const memberCheck = /\{(.+)\}/
+            const membersCheck = /(((?<key>\S+)={(.+?)})?)/g
+            let mc = v.c[0].match(membersCheck)
+            mc = mc.filter(mr => mr!='').filter(mr =>!mr.includes('key='))
+            mc.forEach((m) => {
+                if(m.split('=')[1].match(memberCheck)[0] == '\'' || m.split('=')[1].match(memberCheck)[0] == '\"' ||typeof m.split('=')[1].match(memberCheck)[0] == 'number' ) {
+                } else {
+                    neg = true
+                    delete composedComponents[k]
+                }
+            })
+            if(!neg) varsString += `let ${k.toLowerCase()}${index++} = await (new ${k}(${args.toString()}));\n`
+        })
+    })
+    
     const str = writtenFile;
     const str1 = varsString;
     const idx = writtenFile.indexOf('let index = new Index();') + 'let index = new Index();'.length;
@@ -192,21 +259,22 @@ const setupDynamicsDecorators = (componentFile) => {
 	const clickHandlers = []
 	const globalsComponents = []
 	
+	let clickHandlersString = ''
     for(let c in composedComponents){
         for(let k of composedComponents[c].c){
             // indexed components
             const string = writtenFile 
-            const stringToAdd = `main = main.replaceAll("${k}", await ${c.toLowerCase()+j}.view(true, true))`;
+            const stringToAdd = `main = main.replaceAll("${k}", await ${c.toLowerCase()+j}.view((await ${c.toLowerCase()+j}.publicMembers())[0]))`;
 
             const index = writtenFile.indexOf('let main = contents;') + 'let main = contents;'.length;
             const s_1 = string.slice(0, index);
             const s_2 = string.slice(index);
             writtenFile = `${s_1}\n\t\t${stringToAdd}${s_2}`;
-            
+            clickHandlersString += stringToAdd + ";"
             // vfaas code creation
             clickHandlers.push(`
         ${c.toLowerCase()+j}.addEventListener('dynamics', async (e) => {
-		    const secondContents = await ${c.toLowerCase()+j}.view(false, nl.registration)
+		    const secondContents = await ${c.toLowerCase()+j}.view(false, ${c.toLowerCase()+j}.registration)
 
 		    const main = document.getElementById('anchor').replaceAll('${k}', secondContents)
 		    element.setHTMLUnsafe(main)
@@ -214,11 +282,22 @@ const setupDynamicsDecorators = (componentFile) => {
             `)
             globalsComponents.push("let " + c.toLowerCase()+j+";")
             dispatchesForDynamics.push(c.toLowerCase()+j+`.dispatchEvent(new Event('dynamics'));`)
-            componentRegistrations.push(c.toLowerCase()+j+++`.registration = true;`)
+            componentRegistrations.push(c.toLowerCase()+j+`.registration = true;`)
+            j++
         }
     }
-        
     
+    clickHandlers.push(`
+         index.addEventListener('dynamics', async (e) => {
+         
+            main = await index.view(false, index.registration)
+            index.dispatchEvent(new Event('^dynamics'))
+
+            ${clickHandlersString}
+
+            element.setHTMLUnsafe(main)
+        });   
+    `)
 	
     // vfaas code creation
     const vfaasCode = `
@@ -288,7 +367,8 @@ const setupDynamicsDecorators = (componentFile) => {
 	});
 	`
 	const stringifyArray = (total, increment) => total + increment
-	
+	// console.log(clickHandlers)
+	// console.log(stringifyArray)
 	writtenFile = writtenFile.replace('&)', clickHandlers.reduce(stringifyArray,'')) // onlick handlers
 	writtenFile = writtenFile.replace('// %!', globalsComponents.reduce(stringifyArray,''))
 	writtenFile = writtenFile.replace('^&', vfaasCode.toString())
