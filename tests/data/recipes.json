@@ -1,0 +1,21 @@
+[
+    {
+        "category": "Basic",
+        "title": "Honey Garlic Wings",
+        "slug": "honey-garlic-wings",
+        "description": "Sticky and flavorful chicken wings with a sweet honey-garlic glaze.",
+        "ingredients": [
+            { "quantity": 900, "title": "chicken wings", "measurement": "g" },
+            { "quantity": 80, "title": "honey", "measurement": "ml" },
+            { "quantity": 4, "title": "cloves of garlic, minced", "measurement": "g" },
+            { "quantity": 60, "title": "soy sauce", "measurement": "ml" },
+            { "quantity": 15, "title": "olive oil", "measurement": "ml" }
+        ],
+        "steps": [
+            "Preheat the oven to 400°F (200°C).",
+            "Arrange chicken wings on a baking sheet and bake for 25 minutes.",
+            "In a saucepan, mix honey, minced garlic, soy sauce, and olive oil. Simmer for 5 minutes.",
+            "Coat the wings with the glaze and bake for another 10 minutes."
+        ]
+    }
+]
